@@ -6,7 +6,9 @@ import com.hhplus.ecommerce.domain.repository.OrderItemRepository;
 import com.hhplus.ecommerce.domain.repository.ProductRepository;
 import com.hhplus.ecommerce.domain.vo.Quantity;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -64,17 +66,17 @@ public class ProductService {
 
     /**
      * 재고 차감
-     * 비즈니스 로직(재고 차감)과 영속화를 함께 처리
-     *
-     * DB 전환 시: Repository의 findById에 @Lock(LockModeType.PESSIMISTIC_WRITE) 적용 필요
+     * 비관적 락과 더티 체킹을 활용하여 동시성 제어
      *
      * @param productId 상품 ID
      * @param quantity 차감할 수량
      */
+    @Transactional
     public void decreaseStock(Long productId, Quantity quantity) {
-        Product product = getProduct(productId);
+        Product product = productRepository.findByIdWithLock(productId)
+                .orElseThrow(() -> new IllegalArgumentException("상품을 찾을 수 없습니다: " + productId));
         product.decreaseStock(quantity);
-        productRepository.save(product);
+        // 더티 체킹으로 자동 저장 (save() 불필요)
     }
 
     /**
@@ -83,10 +85,12 @@ public class ProductService {
      * @param productId 상품 ID
      * @param quantity 복구할 수량
      */
+    @Transactional
     public void increaseStock(Long productId, Quantity quantity) {
-        Product product = getProduct(productId);
+        Product product = productRepository.findByIdWithLock(productId)
+                .orElseThrow(() -> new IllegalArgumentException("상품을 찾을 수 없습니다: " + productId));
         product.increaseStock(quantity);
-        productRepository.save(product);
+        // 더티 체킹으로 자동 저장 (save() 불필요)
     }
 
     /**
@@ -99,15 +103,20 @@ public class ProductService {
     }
 
     /**
-     * 인기 상품 조회 (개선된 메서드)
+     * 인기 상품 집계 조회 (스케줄러 전용)
      * 최근 3일간 판매량 기준 상위 N개 상품의 통계를 반환합니다.
+     *
+     * ⚠️ 주의: 이 메서드는 PopularProductScheduler에서만 사용됩니다.
+     * 일반 API에서는 popular_products 테이블을 직접 조회하세요.
      *
      * Repository에서 DTO를 직접 반환하므로 중복 연산이 제거되었습니다.
      *
      * @param limit 조회할 상품 개수
      * @return 상품 판매 통계 DTO 목록
      */
+    @Transactional(readOnly = true)
     public List<ProductSalesDto> getTopSellingProducts(int limit) {
-        return orderItemRepository.getTopSellingProducts(limit);
+        LocalDateTime threeDaysAgo = LocalDateTime.now().minusDays(3);
+        return orderItemRepository.getTopSellingProducts(threeDaysAgo, limit);
     }
 }

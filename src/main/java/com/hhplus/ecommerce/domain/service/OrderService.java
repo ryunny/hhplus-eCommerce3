@@ -12,6 +12,7 @@ import com.hhplus.ecommerce.domain.vo.Money;
 import com.hhplus.ecommerce.domain.vo.Phone;
 import com.hhplus.ecommerce.domain.vo.Quantity;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -51,7 +52,7 @@ public class OrderService {
     }
 
     /**
-     * 주문 생성
+     * 주문 생성 (직접 배송 정보 입력)
      *
      * @param user 사용자
      * @param userCoupon 사용자 쿠폰 (optional, null 가능)
@@ -69,6 +70,7 @@ public class OrderService {
         Order order = new Order(
                 user,
                 userCoupon,
+                null, // ShippingAddress 미사용
                 recipientName,
                 address,
                 phone,
@@ -99,11 +101,12 @@ public class OrderService {
      * @param orderId 주문 ID
      * @param status 변경할 상태
      */
+    @Transactional
     public void updateOrderStatus(Long orderId, OrderStatus status) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("주문을 찾을 수 없습니다: " + orderId));
         order.updateStatus(status);
-        orderRepository.save(order);
+        // 더티 체킹으로 자동 저장 (save() 불필요)
     }
 
     /**
@@ -118,6 +121,17 @@ public class OrderService {
     }
 
     /**
+     * 주문 조회 (Order Number 기반)
+     *
+     * @param orderNumber 주문 번호 (UUID)
+     * @return 주문
+     */
+    public Order getOrderByOrderNumber(String orderNumber) {
+        return orderRepository.findByOrderNumber(orderNumber)
+                .orElseThrow(() -> new IllegalArgumentException("주문을 찾을 수 없습니다: " + orderNumber));
+    }
+
+    /**
      * 사용자 주문 목록 조회
      *
      * @param userId 사용자 ID
@@ -125,5 +139,15 @@ public class OrderService {
      */
     public List<Order> getUserOrders(Long userId) {
         return orderRepository.findByUserId(userId);
+    }
+
+    /**
+     * 사용자 주문 목록 조회 (Public ID 기반)
+     *
+     * @param publicId 사용자 Public ID (UUID)
+     * @return 주문 목록
+     */
+    public List<Order> getUserOrdersByPublicId(String publicId) {
+        return orderRepository.findByUserPublicId(publicId);
     }
 }

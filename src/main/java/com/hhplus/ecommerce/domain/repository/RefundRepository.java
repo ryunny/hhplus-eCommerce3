@@ -7,8 +7,10 @@ import java.util.Optional;
 
 public interface RefundRepository {
     Refund save(Refund refund);
+
     Optional<Refund> findById(Long id);
+
     List<Refund> findByOrderId(Long orderId);
-    List<Refund> findAll();
+
     void deleteById(Long id);
 }

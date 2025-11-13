@@ -7,9 +7,14 @@ import java.util.Optional;
 
 public interface CartItemRepository {
     CartItem save(CartItem cartItem);
+
     Optional<CartItem> findById(Long id);
+
     List<CartItem> findByUserId(Long userId);
+
     Optional<CartItem> findByUserIdAndProductId(Long userId, Long productId);
+
     void deleteById(Long id);
+
     void deleteByUserId(Long userId);
 }

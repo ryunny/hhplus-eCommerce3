@@ -8,9 +8,16 @@ import java.util.Optional;
 
 public interface UserCouponRepository {
     UserCoupon save(UserCoupon userCoupon);
+
     Optional<UserCoupon> findById(Long id);
+
+    List<UserCoupon> findAll();
+
     List<UserCoupon> findByUserId(Long userId);
+
     List<UserCoupon> findByUserIdAndStatus(Long userId, CouponStatus status);
+
     Optional<UserCoupon> findByUserIdAndCouponId(Long userId, Long couponId);
+
     void deleteById(Long id);
 }

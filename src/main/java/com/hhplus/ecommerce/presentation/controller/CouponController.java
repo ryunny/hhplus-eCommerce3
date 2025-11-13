@@ -1,6 +1,11 @@
 package com.hhplus.ecommerce.presentation.controller;
 
-import com.hhplus.ecommerce.application.usecase.CouponUseCase;
+import com.hhplus.ecommerce.application.command.IssueCouponCommand;
+import com.hhplus.ecommerce.application.command.JoinCouponQueueCommand;
+import com.hhplus.ecommerce.application.query.GetAvailableCouponsQuery;
+import com.hhplus.ecommerce.application.query.GetQueueStatusQuery;
+import com.hhplus.ecommerce.application.query.GetUserCouponsQuery;
+import com.hhplus.ecommerce.application.usecase.coupon.*;
 import com.hhplus.ecommerce.domain.entity.Coupon;
 import com.hhplus.ecommerce.domain.entity.CouponQueue;
 import com.hhplus.ecommerce.domain.entity.UserCoupon;
@@ -19,22 +24,28 @@ import java.util.List;
 @RequiredArgsConstructor
 public class CouponController {
 
-    private final CouponUseCase couponUseCase;
+    private final GetIssuableCouponsUseCase getIssuableCouponsUseCase;
+    private final IssueCouponUseCase issueCouponUseCase;
+    private final GetUserCouponsUseCase getUserCouponsUseCase;
+    private final GetAvailableCouponsUseCase getAvailableCouponsUseCase;
+    private final JoinCouponQueueUseCase joinCouponQueueUseCase;
+    private final GetQueueStatusUseCase getQueueStatusUseCase;
 
     @GetMapping("/issuable")
     public ResponseEntity<List<CouponResponse>> getIssuableCoupons() {
-        List<Coupon> coupons = couponUseCase.getIssuableCoupons();
+        List<Coupon> coupons = getIssuableCouponsUseCase.execute();
         List<CouponResponse> response = coupons.stream()
                 .map(CouponResponse::from)
                 .toList();
         return ResponseEntity.ok(response);
     }
 
-    @PostMapping("/{couponId}/issue/{userId}")
+    @PostMapping("/{couponId}/issue/{publicId}")
     public ResponseEntity<?> issueCoupon(
             @PathVariable Long couponId,
-            @PathVariable Long userId) {
-        UserCoupon userCoupon = couponUseCase.issueCoupon(userId, couponId);
+            @PathVariable String publicId) {
+        IssueCouponCommand command = new IssueCouponCommand(publicId, couponId);
+        UserCoupon userCoupon = issueCouponUseCase.execute(command);
 
         if (userCoupon == null) {
             // 대기열 방식: 대기열에 추가됨
@@ -46,28 +57,24 @@ public class CouponController {
         return ResponseEntity.ok(UserCouponResponse.from(userCoupon));
     }
 
-    @GetMapping("/user/{userId}")
-    public ResponseEntity<List<UserCouponResponse>> getUserCoupons(@PathVariable Long userId) {
-        List<UserCoupon> userCoupons = couponUseCase.getUserCoupons(userId);
+    @GetMapping("/user/{publicId}")
+    public ResponseEntity<List<UserCouponResponse>> getUserCoupons(@PathVariable String publicId) {
+        GetUserCouponsQuery query = new GetUserCouponsQuery(publicId);
+        List<UserCoupon> userCoupons = getUserCouponsUseCase.execute(query);
         List<UserCouponResponse> response = userCoupons.stream()
                 .map(UserCouponResponse::from)
                 .toList();
         return ResponseEntity.ok(response);
     }
 
-    @GetMapping("/user/{userId}/available")
-    public ResponseEntity<List<UserCouponResponse>> getAvailableCoupons(@PathVariable Long userId) {
-        List<UserCoupon> userCoupons = couponUseCase.getAvailableCoupons(userId);
+    @GetMapping("/user/{publicId}/available")
+    public ResponseEntity<List<UserCouponResponse>> getAvailableCoupons(@PathVariable String publicId) {
+        GetAvailableCouponsQuery query = new GetAvailableCouponsQuery(publicId);
+        List<UserCoupon> userCoupons = getAvailableCouponsUseCase.execute(query);
         List<UserCouponResponse> response = userCoupons.stream()
                 .map(UserCouponResponse::from)
                 .toList();
         return ResponseEntity.ok(response);
-    }
-
-    @PostMapping("/expire")
-    public ResponseEntity<Void> expireOldCoupons() {
-        couponUseCase.expireOldCoupons();
-        return ResponseEntity.ok().build();
     }
 
     // ===== 대기열 API =====
@@ -75,22 +82,24 @@ public class CouponController {
     /**
      * 대기열 진입 (선착순 쿠폰)
      */
-    @PostMapping("/{couponId}/queue/join/{userId}")
+    @PostMapping("/{couponId}/queue/join/{publicId}")
     public ResponseEntity<CouponQueueResponse> joinQueue(
             @PathVariable Long couponId,
-            @PathVariable Long userId) {
-        CouponQueue queue = couponUseCase.joinQueue(userId, couponId);
+            @PathVariable String publicId) {
+        JoinCouponQueueCommand command = new JoinCouponQueueCommand(publicId, couponId);
+        CouponQueue queue = joinCouponQueueUseCase.execute(command);
         return ResponseEntity.ok(CouponQueueResponse.from(queue));
     }
 
     /**
      * 대기 상태 조회
      */
-    @GetMapping("/{couponId}/queue/status/{userId}")
+    @GetMapping("/{couponId}/queue/status/{publicId}")
     public ResponseEntity<CouponQueueResponse> getQueueStatus(
             @PathVariable Long couponId,
-            @PathVariable Long userId) {
-        CouponQueue queue = couponUseCase.getQueueStatus(userId, couponId);
+            @PathVariable String publicId) {
+        GetQueueStatusQuery query = new GetQueueStatusQuery(publicId, couponId);
+        CouponQueue queue = getQueueStatusUseCase.execute(query);
         return ResponseEntity.ok(CouponQueueResponse.from(queue));
     }
 }
